@@ -50,8 +50,32 @@ class StorageRepository(
         uri: Uri,
         format: BookFileFormat,
         onProgress: (Float) -> Unit,
+    ): Result<String> = uploadEbookFile(
+        path = "books/$publisherId/$bookId/book.${format.value}",
+        uri = uri,
+        format = format,
+        onProgress = onProgress,
+    )
+
+    suspend fun uploadBookSample(
+        publisherId: String,
+        bookId: String,
+        uri: Uri,
+        format: BookFileFormat,
+        onProgress: (Float) -> Unit,
+    ): Result<String> = uploadEbookFile(
+        path = "samples/$publisherId/$bookId/sample.${format.value}",
+        uri = uri,
+        format = format,
+        onProgress = onProgress,
+    )
+
+    private suspend fun uploadEbookFile(
+        path: String,
+        uri: Uri,
+        format: BookFileFormat,
+        onProgress: (Float) -> Unit,
     ): Result<String> = runCatchingExceptCancel {
-        val path = "books/$publisherId/$bookId/book.${format.value}"
         val ref = storage.reference.child(path)
         val contentType = when (format) {
             BookFileFormat.EPUB -> "application/epub+zip"

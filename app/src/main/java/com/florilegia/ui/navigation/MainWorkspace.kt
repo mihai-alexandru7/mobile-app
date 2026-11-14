@@ -133,7 +133,7 @@ fun MainWorkspace(
                 add(NavItem(Routes.LIBRARY, "Library", Icons.Filled.LibraryBooks, Icons.Outlined.LibraryBooks))
             }
             if (!isGuest && role == UserRole.PUBLISHER) {
-                add(NavItem(Routes.PUBLISHER, "Studio", Icons.Filled.Publish, Icons.Outlined.Publish))
+                add(NavItem(Routes.PUBLISHER, "Publishing", Icons.Filled.Publish, Icons.Outlined.Publish))
             }
             if (isAdmin) {
                 add(NavItem(Routes.ADMIN, "Admin", Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings))
@@ -352,7 +352,7 @@ private fun StagePlaceholderStore(
                     }
                     onOpenPublisher != null -> {
                         Button(onClick = onOpenPublisher, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open Publisher Studio")
+                            Text("Open Publishing")
                         }
                     }
                     isGuest -> {

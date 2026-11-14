@@ -130,7 +130,10 @@ service cloud.firestore {
              data.contentStoragePath is string && data.contentStoragePath.size() <= 500 &&
              data.fileFormat in ['epub', 'pdf'] &&
              data.fileSizeBytes is int && data.fileSizeBytes >= 0 &&
-             data.sampleText is string && data.sampleText.size() >= 1 && data.sampleText.size() <= 20000 &&
+             (!('sampleStoragePath' in data) || data.sampleStoragePath == null || (data.sampleStoragePath is string && data.sampleStoragePath.size() <= 500)) &&
+             (!('sampleFileFormat' in data) || data.sampleFileFormat == null || data.sampleFileFormat in ['epub', 'pdf']) &&
+             (!('sampleFileSizeBytes' in data) || data.sampleFileSizeBytes == null || (data.sampleFileSizeBytes is int && data.sampleFileSizeBytes >= 0)) &&
+             (!('sampleText' in data) || data.sampleText == null || (data.sampleText is string && data.sampleText.size() <= 20000)) &&
              data.status in ['pending', 'approved', 'rejected', 'withdrawn'] &&
              (!('rejectionReason' in data) || data.rejectionReason == null || (data.rejectionReason is string && data.rejectionReason.size() <= 500)) &&
              data.salesCount is int && data.salesCount >= 0 &&
@@ -299,7 +302,8 @@ service cloud.firestore {
                             'title', 'description', 'price', 'authors', 'genreIds', 'categoryIds',
                             'languageId', 'languageCode', 'languageName', 'isbn', 'publishedYear',
                             'coverUrl', 'coverStoragePath', 'contentStoragePath', 'fileFormat',
-                            'fileSizeBytes', 'sampleText', 'status', 'rejectionReason', 'updatedAt'
+                            'fileSizeBytes', 'sampleStoragePath', 'sampleFileFormat',
+                            'sampleFileSizeBytes', 'sampleText', 'status', 'rejectionReason', 'updatedAt'
                           ])) ||
                          (existing().status == 'approved' &&
                           incoming().status == existing().status &&

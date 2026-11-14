@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.UserRole
+import com.florilegia.ui.screens.auth.components.RolePickerRow
 
 @Composable
 fun RoleOnboardingScreen(

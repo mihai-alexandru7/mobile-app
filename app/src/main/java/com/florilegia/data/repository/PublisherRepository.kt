@@ -8,6 +8,7 @@ import com.florilegia.data.model.LanguageItem
 import com.florilegia.data.model.Order
 import com.florilegia.util.PickedBookFile
 import com.florilegia.util.PickedCoverImage
+import com.florilegia.util.formatFileSize
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -29,10 +30,10 @@ data class BookSubmission(
     val language: LanguageItem,
     val isbn: String?,
     val publishedYear: Long?,
-    val sampleText: String,
     val newCover: PickedCoverImage?,
     val removeExistingCover: Boolean,
     val newBookFile: PickedBookFile?,
+    val newSampleFile: PickedBookFile?,
     val resubmitForReview: Boolean,
 )
 
@@ -100,20 +101,34 @@ class PublisherRepository(
     ): Result<Unit> = runCatchingExceptCancel {
         requirePublisherUid(publisherId)
         val bookFile = requireNotNull(submission.newBookFile) { "Please select an EPUB or PDF book file." }
+        val sampleFile = requireNotNull(submission.newSampleFile) { "Please select an EPUB or PDF free excerpt file." }
         validateSubmission(submission)
+        require(sampleFile.sizeBytes <= 25L * 1024L * 1024L) {
+            "Free excerpt file must be smaller than 25 MB."
+        }
 
         val bookId = "book_${UUID.randomUUID().toString().replace("-", "").take(16)}"
         var uploadedBookPath: String? = null
+        var uploadedSamplePath: String? = null
         var uploadedCoverPath: String? = null
 
         try {
-            onProgress("Uploading ${bookFile.format.label} file...", 0f)
+            onProgress("Uploading ${bookFile.format.label} book...", 0f)
             uploadedBookPath = storageRepository.uploadBookContent(
                 publisherId = publisherId,
                 bookId = bookId,
                 uri = bookFile.uri,
                 format = bookFile.format,
-                onProgress = { p -> onProgress("Uploading ${bookFile.format.label} file...", p) },
+                onProgress = { p -> onProgress("Uploading ${bookFile.format.label} book...", p) },
+            ).getOrThrow()
+
+            onProgress("Uploading ${sampleFile.format.label} excerpt...", 0f)
+            uploadedSamplePath = storageRepository.uploadBookSample(
+                publisherId = publisherId,
+                bookId = bookId,
+                uri = sampleFile.uri,
+                format = sampleFile.format,
+                onProgress = { p -> onProgress("Uploading ${sampleFile.format.label} excerpt...", p) },
             ).getOrThrow()
 
             var coverUrl = ""
@@ -129,6 +144,8 @@ class PublisherRepository(
                 coverUrl = coverRes.downloadUrl
                 uploadedCoverPath = coverRes.storagePath
             }
+
+            val derivedSampleText = buildSamplePreviewText(sampleFile)
 
             onProgress("Saving book details...", 1f)
             val payload = hashMapOf<String, Any?>(
@@ -150,7 +167,10 @@ class PublisherRepository(
                 "contentStoragePath" to uploadedBookPath,
                 "fileFormat" to bookFile.format.value,
                 "fileSizeBytes" to bookFile.sizeBytes,
-                "sampleText" to submission.sampleText.trim(),
+                "sampleStoragePath" to uploadedSamplePath,
+                "sampleFileFormat" to sampleFile.format.value,
+                "sampleFileSizeBytes" to sampleFile.sizeBytes,
+                "sampleText" to derivedSampleText,
                 "status" to BookStatus.PENDING.value,
                 "rejectionReason" to null,
                 "salesCount" to 0L,
@@ -162,6 +182,7 @@ class PublisherRepository(
             db.collection("books").document(bookId).set(payload).await()
         } catch (e: Exception) {
             storageRepository.deleteFileQuietly(uploadedBookPath)
+            storageRepository.deleteFileQuietly(uploadedSamplePath)
             storageRepository.deleteFileQuietly(uploadedCoverPath)
             throw e
         }
@@ -177,11 +198,25 @@ class PublisherRepository(
         requirePublisherUid(publisherId)
         require(existingBook.publisherId == publisherId) { "You can only edit your own books." }
         validateSubmission(submission)
+        require(!existingBook.sampleStoragePath.isNullOrBlank() || submission.newSampleFile != null) {
+            "Please select an EPUB or PDF free excerpt file."
+        }
+        submission.newSampleFile?.let {
+            require(it.sizeBytes <= 25L * 1024L * 1024L) {
+                "Free excerpt file must be smaller than 25 MB."
+            }
+        }
 
         var contentStoragePath = existingBook.contentStoragePath
         var fileFormat = existingBook.fileFormat
         var fileSizeBytes = existingBook.fileSizeBytes
         var newlyUploadedBookPath: String? = null
+
+        var sampleStoragePath = existingBook.sampleStoragePath
+        var sampleFileFormat = existingBook.sampleFileFormat
+        var sampleFileSizeBytes = existingBook.sampleFileSizeBytes
+        var sampleText = existingBook.sampleText
+        var newlyUploadedSamplePath: String? = null
 
         var coverUrl = if (submission.removeExistingCover) "" else existingBook.coverUrl
         var coverStoragePath = if (submission.removeExistingCover) null else existingBook.coverStoragePath
@@ -190,17 +225,33 @@ class PublisherRepository(
         try {
             if (submission.newBookFile != null) {
                 val newFile = submission.newBookFile
-                onProgress("Uploading ${newFile.format.label} file...", 0f)
+                onProgress("Uploading ${newFile.format.label} book...", 0f)
                 newlyUploadedBookPath = storageRepository.uploadBookContent(
                     publisherId = publisherId,
                     bookId = existingBook.id,
                     uri = newFile.uri,
                     format = newFile.format,
-                    onProgress = { p -> onProgress("Uploading ${newFile.format.label} file...", p) },
+                    onProgress = { p -> onProgress("Uploading ${newFile.format.label} book...", p) },
                 ).getOrThrow()
                 contentStoragePath = newlyUploadedBookPath
                 fileFormat = newFile.format.value
                 fileSizeBytes = newFile.sizeBytes
+            }
+
+            if (submission.newSampleFile != null) {
+                val newSample = submission.newSampleFile
+                onProgress("Uploading ${newSample.format.label} excerpt...", 0f)
+                newlyUploadedSamplePath = storageRepository.uploadBookSample(
+                    publisherId = publisherId,
+                    bookId = existingBook.id,
+                    uri = newSample.uri,
+                    format = newSample.format,
+                    onProgress = { p -> onProgress("Uploading ${newSample.format.label} excerpt...", p) },
+                ).getOrThrow()
+                sampleStoragePath = newlyUploadedSamplePath
+                sampleFileFormat = newSample.format.value
+                sampleFileSizeBytes = newSample.sizeBytes
+                sampleText = buildSamplePreviewText(newSample)
             }
 
             if (submission.newCover != null) {
@@ -242,16 +293,21 @@ class PublisherRepository(
                 "contentStoragePath" to contentStoragePath,
                 "fileFormat" to fileFormat,
                 "fileSizeBytes" to fileSizeBytes,
-                "sampleText" to submission.sampleText.trim(),
+                "sampleStoragePath" to sampleStoragePath,
+                "sampleFileFormat" to sampleFileFormat,
+                "sampleFileSizeBytes" to sampleFileSizeBytes,
+                "sampleText" to sampleText,
                 "status" to nextStatus,
                 "rejectionReason" to nextRejectionReason,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             db.collection("books").document(existingBook.id).update(updates).await()
 
-            // Cleanup replaced old Storage objects if their path changed or cover was removed
             if (newlyUploadedBookPath != null && existingBook.contentStoragePath != newlyUploadedBookPath) {
                 storageRepository.deleteFileQuietly(existingBook.contentStoragePath)
+            }
+            if (newlyUploadedSamplePath != null && existingBook.sampleStoragePath != newlyUploadedSamplePath) {
+                storageRepository.deleteFileQuietly(existingBook.sampleStoragePath)
             }
             if (submission.removeExistingCover && newlyUploadedCoverPath == null) {
                 storageRepository.deleteFileQuietly(existingBook.coverStoragePath)
@@ -261,6 +317,9 @@ class PublisherRepository(
         } catch (e: Exception) {
             if (newlyUploadedBookPath != null && newlyUploadedBookPath != existingBook.contentStoragePath) {
                 storageRepository.deleteFileQuietly(newlyUploadedBookPath)
+            }
+            if (newlyUploadedSamplePath != null && newlyUploadedSamplePath != existingBook.sampleStoragePath) {
+                storageRepository.deleteFileQuietly(newlyUploadedSamplePath)
             }
             if (newlyUploadedCoverPath != null && newlyUploadedCoverPath != existingBook.coverStoragePath) {
                 storageRepository.deleteFileQuietly(newlyUploadedCoverPath)
@@ -293,6 +352,12 @@ class PublisherRepository(
         Unit
     }
 
+    private fun buildSamplePreviewText(sampleFile: PickedBookFile): String {
+        val extracted = sampleFile.suggestedSampleText?.trim().orEmpty()
+        return if (extracted.isNotEmpty()) extracted.take(20000)
+        else "${sampleFile.format.label} excerpt file: ${sampleFile.displayName} (${formatFileSize(sampleFile.sizeBytes)})"
+    }
+
     private fun validateSubmission(s: BookSubmission) {
         val title = s.title.trim()
         require(title.isNotEmpty() && title.length <= 255) { "Title must be between 1 and 255 characters." }
@@ -302,9 +367,9 @@ class PublisherRepository(
         require(s.genreIds.size <= 10) { "You can select at most 10 genres." }
         require(s.categoryIds.size <= 10) { "You can select at most 10 categories." }
         require(s.isbn == null || s.isbn.trim().length <= 30) { "ISBN cannot exceed 30 characters." }
-        require(s.publishedYear == null || s.publishedYear in 1000L..2100L) { "Published year must be between 1000 and 2100." }
-        val sample = s.sampleText.trim()
-        require(sample.isNotEmpty() && sample.length <= 20000) { "Free sample excerpt is required (1 to 20,000 characters)." }
+        require(s.publishedYear == null || s.publishedYear in 1000L..2100L) {
+            "Published year must be between 1000 and 2100."
+        }
     }
 
     private suspend inline fun <T> runCatchingExceptCancel(block: suspend () -> T): Result<T> {

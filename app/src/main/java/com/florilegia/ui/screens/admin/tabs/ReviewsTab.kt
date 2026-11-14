@@ -35,7 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.Book
 import com.florilegia.data.model.Review
-import com.florilegia.ui.screens.admin.components.EmptyBox
+import com.florilegia.ui.components.EmptyBox
 import com.florilegia.util.formatTimestampDate
 
 @Composable

@@ -42,7 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.CategoryItem
 import com.florilegia.ui.components.TagBadge
-import com.florilegia.ui.screens.admin.components.EmptyBox
+import com.florilegia.ui.components.EmptyBox
 import com.florilegia.ui.theme.StatusNeutralBackground
 import com.florilegia.ui.theme.StatusNeutralText
 import com.florilegia.ui.theme.StatusWarningBackground

@@ -30,7 +30,7 @@ import com.florilegia.domain.SalesReport
 import com.florilegia.domain.SalesTimeRange
 import com.florilegia.ui.components.BookCoverImage
 import com.florilegia.ui.components.BookStatusBadge
-import com.florilegia.ui.screens.admin.components.EmptyBox
+import com.florilegia.ui.components.EmptyBox
 import com.florilegia.util.formatPrice
 
 @Composable

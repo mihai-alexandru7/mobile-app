@@ -61,6 +61,7 @@ import com.florilegia.ui.theme.StatusSuccessBackground
 import com.florilegia.ui.theme.StatusSuccessText
 import com.florilegia.ui.viewmodel.AuthFeedback
 import com.florilegia.util.AuthValidators
+import com.florilegia.ui.screens.auth.components.RolePickerRow
 
 @Composable
 fun SignUpScreen(

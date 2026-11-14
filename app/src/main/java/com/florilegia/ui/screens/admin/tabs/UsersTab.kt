@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.User
 import com.florilegia.data.model.UserRole
 import com.florilegia.ui.components.TagBadge
-import com.florilegia.ui.screens.admin.components.EmptyBox
+import com.florilegia.ui.components.EmptyBox
 import com.florilegia.ui.theme.StatusDangerBackground
 import com.florilegia.ui.theme.StatusDangerText
 import com.florilegia.ui.theme.StatusSuccessBackground

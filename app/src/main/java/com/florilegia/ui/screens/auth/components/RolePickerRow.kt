@@ -1,4 +1,4 @@
-package com.florilegia.ui.screens.auth
+package com.florilegia.ui.screens.auth.components
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable

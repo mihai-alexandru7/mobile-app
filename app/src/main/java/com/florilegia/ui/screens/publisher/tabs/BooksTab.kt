@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
@@ -50,7 +51,7 @@ import com.florilegia.data.model.authorsDisplay
 import com.florilegia.data.model.averageRating
 import com.florilegia.ui.components.BookCoverImage
 import com.florilegia.ui.components.BookStatusBadge
-import com.florilegia.ui.screens.admin.components.EmptyBox
+import com.florilegia.ui.components.EmptyBox
 import com.florilegia.ui.theme.StatusDangerBackground
 import com.florilegia.ui.theme.StatusDangerText
 import com.florilegia.util.formatFileSize
@@ -61,6 +62,7 @@ import java.util.Locale
 fun BooksTab(
     books: List<Book>,
     busy: Boolean,
+    onUploadBook: () -> Unit,
     onEditBook: (Book) -> Unit,
     onWithdrawBook: (String) -> Unit,
     onResubmitBook: (String) -> Unit,
@@ -102,6 +104,29 @@ fun BooksTab(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (query.isBlank() && statusFilter == null) {
+                        "${books.size} book(s)"
+                    } else {
+                        "${filtered.size} of ${books.size} shown"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = onUploadBook,
+                    enabled = !busy,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Upload Book")
+                }
+            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     FilterChip(
@@ -181,8 +206,11 @@ fun BooksTab(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    val excerptInfo = if (!book.sampleFileFormat.isNullOrBlank()) {
+                                        " · Excerpt: ${BookFileFormat.fromValue(book.sampleFileFormat).label}"
+                                    } else ""
                                     Text(
-                                        text = "${formatPrice(book.price)} · ${BookFileFormat.fromValue(book.fileFormat).label} · ${formatFileSize(book.fileSizeBytes)}",
+                                        text = "${formatPrice(book.price)} · ${BookFileFormat.fromValue(book.fileFormat).label} · ${formatFileSize(book.fileSizeBytes)}$excerptInfo",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                     )

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -112,7 +113,6 @@ fun BookEditorSheet(
     var publishedYearText by remember(editingBook) {
         mutableStateOf(editingBook?.publishedYear?.toString().orEmpty())
     }
-    var sampleText by remember(editingBook) { mutableStateOf(editingBook?.sampleText.orEmpty()) }
 
     var selectedGenreIds by remember(editingBook, genres) {
         mutableStateOf(editingBook?.genreIds?.toSet().orEmpty())
@@ -128,6 +128,7 @@ fun BookEditorSheet(
     }
 
     var pickedBookFile by remember(editingBook) { mutableStateOf<PickedBookFile?>(null) }
+    var pickedSampleFile by remember(editingBook) { mutableStateOf<PickedBookFile?>(null) }
     var pickedCover by remember(editingBook) { mutableStateOf<PickedCoverImage?>(null) }
     var removeExistingCover by remember(editingBook) { mutableStateOf(false) }
     var resubmitForReview by remember(editingBook) {
@@ -145,15 +146,27 @@ fun BookEditorSheet(
             scope.launch {
                 pickerError = null
                 FilePicker.inspectBookFile(context, uri)
+                    .onSuccess { picked -> pickedBookFile = picked }
+                    .onFailure { pickerError = it.localizedMessage ?: "Could not read selected book file." }
+            }
+        }
+    }
+
+    val sampleFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                pickerError = null
+                FilePicker.inspectBookFile(context, uri)
                     .onSuccess { picked ->
-                        pickedBookFile = picked
-                        if (sampleText.isBlank() && !picked.suggestedSampleText.isNullOrBlank()) {
-                            sampleText = picked.suggestedSampleText
+                        if (picked.sizeBytes > 25L * 1024L * 1024L) {
+                            pickerError = "Free excerpt file must be smaller than 25 MB."
+                        } else {
+                            pickedSampleFile = picked
                         }
                     }
-                    .onFailure {
-                        pickerError = it.localizedMessage ?: "Could not read selected file."
-                    }
+                    .onFailure { pickerError = it.localizedMessage ?: "Could not read selected excerpt file." }
             }
         }
     }
@@ -169,9 +182,7 @@ fun BookEditorSheet(
                         pickedCover = picked
                         removeExistingCover = false
                     }
-                    .onFailure {
-                        pickerError = it.localizedMessage ?: "Could not read selected image."
-                    }
+                    .onFailure { pickerError = it.localizedMessage ?: "Could not read selected image." }
             }
         }
     }
@@ -256,7 +267,7 @@ fun BookEditorSheet(
                 Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
-            // Book file picker (.epub / .pdf)
+            // 1. Full book file picker (.epub / .pdf)
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.medium,
@@ -265,7 +276,7 @@ fun BookEditorSheet(
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Book File (EPUB or PDF) *", style = MaterialTheme.typography.titleSmall)
+                    Text("Full Book File (EPUB or PDF) *", style = MaterialTheme.typography.titleSmall)
                     val fileSummary = when {
                         pickedBookFile != null -> {
                             val f = pickedBookFile!!
@@ -288,14 +299,56 @@ fun BookEditorSheet(
                         Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            if (pickedBookFile == null && editingBook == null) "Choose EPUB / PDF"
-                            else "Replace File"
+                            if (pickedBookFile == null && editingBook == null) "Choose Book (EPUB / PDF)"
+                            else "Replace Book File"
                         )
                     }
                 }
             }
 
-            // Cover image picker
+            // 2. Free excerpt file picker (.epub / .pdf)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Free Excerpt File (EPUB or PDF) *", style = MaterialTheme.typography.titleSmall)
+                    val sampleSummary = when {
+                        pickedSampleFile != null -> {
+                            val s = pickedSampleFile!!
+                            "${s.displayName} · ${s.format.label} · ${formatFileSize(s.sizeBytes)}"
+                        }
+                        !editingBook?.sampleStoragePath.isNullOrBlank() -> {
+                            "Current: ${BookFileFormat.fromValue(editingBook?.sampleFileFormat).label} · ${formatFileSize(editingBook?.sampleFileSizeBytes ?: 0L)}"
+                        }
+                        else -> "No excerpt file selected (available free to Guests & Readers, max 25 MB)"
+                    }
+                    Text(
+                        text = sampleSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = { sampleFileLauncher.launch(arrayOf("*/*")) },
+                        enabled = !busy,
+                    ) {
+                        Icon(Icons.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (pickedSampleFile == null && editingBook?.sampleStoragePath.isNullOrBlank()) {
+                                "Choose Excerpt (EPUB / PDF)"
+                            } else {
+                                "Replace Excerpt File"
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 3. Cover image picker
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -494,18 +547,6 @@ fun BookEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            OutlinedTextField(
-                value = sampleText,
-                onValueChange = { sampleText = it },
-                label = { Text("Free Sample Excerpt *") },
-                placeholder = { Text("Auto-filled for EPUBs, or paste opening excerpt for readers & guests...") },
-                minLines = 4,
-                maxLines = 8,
-                enabled = !busy,
-                supportingText = { Text("${sampleText.length} / 20000 (available to Guests & Readers)") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
             if (editingBook?.status == BookStatus.WITHDRAWN.value) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -548,10 +589,13 @@ fun BookEditorSheet(
                         val parsedPrice = priceText.trim().replace(',', '.').toDoubleOrNull()
                         val parsedYear = publishedYearText.trim().takeIf { it.isNotEmpty() }?.toLongOrNull()
                         val lang = selectedLanguage
+                        val missingSample = editingBook?.sampleStoragePath.isNullOrBlank() && pickedSampleFile == null
 
                         val error = when {
                             editingBook == null && pickedBookFile == null ->
-                                "Please pick an EPUB or PDF file."
+                                "Please choose the full EPUB or PDF book file."
+                            missingSample ->
+                                "Please choose an EPUB or PDF free excerpt file."
                             title.isBlank() || title.trim().length > 255 ->
                                 "Title must be between 1 and 255 characters."
                             parsedAuthors.isEmpty() || parsedAuthors.size > 10 ->
@@ -566,8 +610,6 @@ fun BookEditorSheet(
                                 "ISBN cannot exceed 30 characters."
                             description.trim().length > 5000 ->
                                 "Description cannot exceed 5000 characters."
-                            sampleText.isBlank() || sampleText.trim().length > 20000 ->
-                                "Free sample excerpt is required (1 to 20,000 characters)."
                             else -> null
                         }
 
@@ -585,10 +627,10 @@ fun BookEditorSheet(
                                     language = lang!!,
                                     isbn = isbn.trim().ifBlank { null },
                                     publishedYear = parsedYear,
-                                    sampleText = sampleText.trim(),
                                     newCover = pickedCover,
                                     removeExistingCover = removeExistingCover,
                                     newBookFile = pickedBookFile,
+                                    newSampleFile = pickedSampleFile,
                                     resubmitForReview = resubmitForReview,
                                 )
                             )

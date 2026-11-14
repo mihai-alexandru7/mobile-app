@@ -10,6 +10,18 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == publisherId;
     }
 
+    match /samples/{publisherId}/{bookId}/{fileName} {
+      allow read: if true;
+      allow create, update: if request.auth != null &&
+                               request.auth.uid == publisherId &&
+                               request.resource.size < 25 * 1024 * 1024 &&
+                               (
+                                 request.resource.contentType == 'application/epub+zip' ||
+                                 request.resource.contentType == 'application/pdf'
+                               );
+      allow delete: if request.auth != null && request.auth.uid == publisherId;
+    }
+
     match /books/{publisherId}/{bookId}/{fileName} {
       allow read: if request.auth != null && (
         request.auth.uid == publisherId ||

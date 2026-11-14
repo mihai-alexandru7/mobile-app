@@ -55,7 +55,7 @@ import com.florilegia.data.model.GenreItem
 import com.florilegia.data.model.authorsDisplay
 import com.florilegia.ui.components.BookCoverImage
 import com.florilegia.ui.components.BookStatusBadge
-import com.florilegia.ui.screens.admin.components.EmptyBox
+import com.florilegia.ui.components.EmptyBox
 import com.florilegia.ui.theme.StatusDangerBackground
 import com.florilegia.ui.theme.StatusDangerText
 import com.florilegia.util.formatFileSize
@@ -280,7 +280,16 @@ fun BooksTab(
 
                     HorizontalDivider()
                     Text("Free Sample Excerpt", style = MaterialTheme.typography.titleSmall)
-                    Text(book.sampleText.ifBlank { "No sample text." }, style = MaterialTheme.typography.bodySmall)
+                    if (!book.sampleFileFormat.isNullOrBlank()) {
+                        Text(
+                            text = "File: ${BookFileFormat.fromValue(book.sampleFileFormat).label} · ${formatFileSize(book.sampleFileSizeBytes)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (book.sampleText.isNotBlank()) {
+                        Text(book.sampleText, style = MaterialTheme.typography.bodySmall)
+                    }
 
                     if (book.status == BookStatus.REJECTED.value && !book.rejectionReason.isNullOrBlank()) {
                         Surface(color = StatusDangerBackground, shape = MaterialTheme.shapes.small) {
