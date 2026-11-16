@@ -41,7 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.CategoryItem
-import com.florilegia.ui.components.TagBadge
+import com.florilegia.ui.components.OvalBadge
 import com.florilegia.ui.components.EmptyBox
 import com.florilegia.ui.theme.StatusNeutralBackground
 import com.florilegia.ui.theme.StatusNeutralText
@@ -144,14 +144,14 @@ fun CategoriesTab(
                             ) {
                                 Text(item.name, style = MaterialTheme.typography.titleSmall)
                                 if (!item.active) {
-                                    TagBadge(
+                                    OvalBadge(
                                         text = "Inactive",
                                         background = StatusNeutralBackground,
                                         foreground = StatusNeutralText,
                                     )
                                 }
                                 if (usedByCount > 0) {
-                                    TagBadge(
+                                    OvalBadge(
                                         text = "Protected · Used by $usedByCount active book(s)",
                                         background = StatusWarningBackground,
                                         foreground = StatusWarningText,

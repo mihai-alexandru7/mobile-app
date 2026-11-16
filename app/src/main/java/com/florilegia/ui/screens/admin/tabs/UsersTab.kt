@@ -37,7 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.User
 import com.florilegia.data.model.UserRole
-import com.florilegia.ui.components.TagBadge
+import com.florilegia.ui.components.OvalBadge
 import com.florilegia.ui.components.EmptyBox
 import com.florilegia.ui.theme.StatusDangerBackground
 import com.florilegia.ui.theme.StatusDangerText
@@ -147,8 +147,8 @@ fun UsersTab(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TagBadge(text = role.label)
-                                    TagBadge(
+                                    OvalBadge(text = role.label)
+                                    OvalBadge(
                                         text = if (user.isActive) "Active" else "Deactivated",
                                         background = if (user.isActive) StatusSuccessBackground else StatusDangerBackground,
                                         foreground = if (user.isActive) StatusSuccessText else StatusDangerText,

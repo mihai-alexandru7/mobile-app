@@ -1,7 +1,5 @@
 package com.florilegia.ui.screens.admin.tabs
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,8 +24,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +48,7 @@ import com.florilegia.data.model.BookStatus
 import com.florilegia.data.model.CategoryItem
 import com.florilegia.data.model.GenreItem
 import com.florilegia.data.model.authorsDisplay
+import com.florilegia.ui.components.BookCard
 import com.florilegia.ui.components.BookCoverImage
 import com.florilegia.ui.components.BookStatusBadge
 import com.florilegia.ui.components.EmptyBox
@@ -153,54 +149,23 @@ fun BooksTab(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(filtered, key = { it.id }) { book ->
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
-                            .clickable { inspectBook = book },
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                BookCoverImage(
-                                    coverUrl = book.coverUrl,
-                                    title = book.title,
-                                    modifier = Modifier.width(58.dp).height(82.dp),
-                                )
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = book.title,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                        )
-                                        BookStatusBadge(book.status)
-                                    }
-                                    Text(
-                                        text = "${book.authorsDisplay} · ${book.publisherName}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${formatPrice(book.price)} · ${BookFileFormat.fromValue(book.fileFormat).label} · ${formatFileSize(book.fileSizeBytes)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
-
+                    BookCard(
+                        title = book.title,
+                        subtitle = "${book.authorsDisplay} · ${book.publisherName}",
+                        coverUrl = book.coverUrl,
+                        coverWidth = 58.dp,
+                        coverHeight = 82.dp,
+                        titleMaxLines = 1,
+                        onClick = { inspectBook = book },
+                        titleTrailing = { BookStatusBadge(book.status) },
+                        bodyContent = {
+                            Text(
+                                text = "${formatPrice(book.price)} · ${BookFileFormat.fromValue(book.fileFormat).label} · ${formatFileSize(book.fileSizeBytes)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        footerContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { inspectBook = book }) {
                                     Text("Inspect")
@@ -225,8 +190,8 @@ fun BooksTab(
                                     }
                                 }
                             }
-                        }
-                    }
+                        },
+                    )
                 }
             }
         }
@@ -287,9 +252,7 @@ fun BooksTab(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    if (book.sampleText.isNotBlank()) {
-                        Text(book.sampleText, style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text(book.sampleText.ifBlank { "No sample text." }, style = MaterialTheme.typography.bodySmall)
 
                     if (book.status == BookStatus.REJECTED.value && !book.rejectionReason.isNullOrBlank()) {
                         Surface(color = StatusDangerBackground, shape = MaterialTheme.shapes.small) {

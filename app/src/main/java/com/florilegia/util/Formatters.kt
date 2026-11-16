@@ -7,6 +7,9 @@ import java.util.Locale
 fun formatPrice(price: Double): String =
     String.format(Locale.US, "$%.2f", price)
 
+fun formatBookPrice(price: Double): String =
+    if (price == 0.0) "Free" else formatPrice(price)
+
 fun formatFileSize(bytes: Long): String {
     if (bytes <= 0L) return "Unknown size"
     val kb = bytes / 1024.0

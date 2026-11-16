@@ -42,7 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.User
-import com.florilegia.ui.components.TagBadge
+import com.florilegia.ui.components.OvalBadge
 
 @Composable
 fun AccountScreen(
@@ -122,7 +122,7 @@ fun AccountScreen(
                         }
                     }
 
-                    TagBadge(text = "Role: ${profile.role.label}")
+                    OvalBadge(text = "Role: ${profile.role.label}")
 
                     if (profile is User.Publisher && !profile.publisherDescription.isNullOrBlank()) {
                         Text(

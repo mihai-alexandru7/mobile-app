@@ -70,7 +70,7 @@ import com.florilegia.data.model.GenreItem
 import com.florilegia.data.model.LanguageItem
 import com.florilegia.data.repository.BookSubmission
 import com.florilegia.ui.components.BookCoverImage
-import com.florilegia.ui.components.TagBadge
+import com.florilegia.ui.components.OvalBadge
 import com.florilegia.ui.theme.StatusDangerBackground
 import com.florilegia.ui.theme.StatusDangerText
 import com.florilegia.ui.theme.StatusWarningBackground
@@ -477,7 +477,7 @@ fun BookEditorSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Genres", style = MaterialTheme.typography.titleSmall)
-                        TagBadge(text = "${selectedGenreIds.size}/10")
+                        OvalBadge(text = "${selectedGenreIds.size}/10")
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -508,7 +508,7 @@ fun BookEditorSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Categories", style = MaterialTheme.typography.titleSmall)
-                        TagBadge(text = "${selectedCategoryIds.size}/10")
+                        OvalBadge(text = "${selectedCategoryIds.size}/10")
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

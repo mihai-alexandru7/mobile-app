@@ -1,6 +1,5 @@
 package com.florilegia.ui.screens.publisher.tabs
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,8 +22,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,14 +38,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.florilegia.data.model.Book
 import com.florilegia.data.model.BookFileFormat
 import com.florilegia.data.model.BookStatus
 import com.florilegia.data.model.authorsDisplay
 import com.florilegia.data.model.averageRating
-import com.florilegia.ui.components.BookCoverImage
+import com.florilegia.ui.components.BookCard
 import com.florilegia.ui.components.BookStatusBadge
 import com.florilegia.ui.components.EmptyBox
 import com.florilegia.ui.theme.StatusDangerBackground
@@ -167,64 +162,34 @@ fun BooksTab(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(filtered, key = { it.id }) { book ->
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                BookCoverImage(
-                                    coverUrl = book.coverUrl,
-                                    title = book.title,
-                                    modifier = Modifier.width(58.dp).height(84.dp),
-                                )
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = book.title,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                        )
-                                        BookStatusBadge(book.status)
-                                    }
-                                    Text(
-                                        text = book.authorsDisplay,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val excerptInfo = if (!book.sampleFileFormat.isNullOrBlank()) {
-                                        " · Excerpt: ${BookFileFormat.fromValue(book.sampleFileFormat).label}"
-                                    } else ""
-                                    Text(
-                                        text = "${formatPrice(book.price)} · ${BookFileFormat.fromValue(book.fileFormat).label} · ${formatFileSize(book.fileSizeBytes)}$excerptInfo",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    val ratingPart = if (book.ratingCount > 0L) {
-                                        " · ★ ${String.format(Locale.US, "%.1f", book.averageRating)} (${book.ratingCount})"
-                                    } else ""
-                                    Text(
-                                        text = "${book.salesCount} sold$ratingPart",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                    val excerptInfo = if (!book.sampleFileFormat.isNullOrBlank()) {
+                        " · Excerpt: ${BookFileFormat.fromValue(book.sampleFileFormat).label}"
+                    } else ""
+                    val ratingPart = if (book.ratingCount > 0L) {
+                        " · ★ ${String.format(Locale.US, "%.1f", book.averageRating)} (${book.ratingCount})"
+                    } else ""
 
+                    BookCard(
+                        title = book.title,
+                        subtitle = book.authorsDisplay,
+                        coverUrl = book.coverUrl,
+                        coverWidth = 58.dp,
+                        coverHeight = 84.dp,
+                        titleMaxLines = 1,
+                        titleTrailing = { BookStatusBadge(book.status) },
+                        bodyContent = {
+                            Text(
+                                text = "${formatPrice(book.price)} · ${BookFileFormat.fromValue(book.fileFormat).label} · ${formatFileSize(book.fileSizeBytes)}$excerptInfo",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "${book.salesCount} sold$ratingPart",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        footerContent = {
                             if (book.status == BookStatus.REJECTED.value && !book.rejectionReason.isNullOrBlank()) {
                                 Surface(
                                     color = StatusDangerBackground,
@@ -273,8 +238,8 @@ fun BooksTab(
                                     }
                                 }
                             }
-                        }
-                    }
+                        },
+                    )
                 }
             }
         }
