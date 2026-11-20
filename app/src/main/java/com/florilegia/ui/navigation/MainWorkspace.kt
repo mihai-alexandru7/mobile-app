@@ -1,15 +1,9 @@
 package com.florilegia.ui.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.LibraryBooks
@@ -21,14 +15,10 @@ import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,28 +26,34 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.florilegia.FlorilegiaApplication
 import com.florilegia.data.model.User
 import com.florilegia.data.model.UserRole
 import com.florilegia.ui.screens.account.AccountScreen
 import com.florilegia.ui.screens.admin.AdminScreen
 import com.florilegia.ui.screens.publisher.PublisherScreen
+import com.florilegia.ui.screens.store.BookDetailScreen
+import com.florilegia.ui.screens.store.BookstoreScreen
 import com.florilegia.ui.viewmodel.AdminViewModel
+import com.florilegia.ui.viewmodel.BookDetailUiState
+import com.florilegia.ui.viewmodel.BookstoreViewModel
 import com.florilegia.ui.viewmodel.PublisherViewModel
 
 private data class NavItem(
@@ -89,6 +85,15 @@ fun MainWorkspace(
     val role = profile?.role ?: UserRole.READER
     val isAdmin = !isGuest && role == UserRole.ADMINISTRATOR
     val isPublisher = !isGuest && profile is User.Publisher
+    val isReader = !isGuest && role == UserRole.READER
+
+    var localMessage by remember { mutableStateOf<String?>(null) }
+
+    val bookstoreViewModel: BookstoreViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { BookstoreViewModel(app.container.catalogRepository) }
+        }
+    )
 
     val adminViewModel: AdminViewModel? = if (isAdmin && profile != null) {
         viewModel(
@@ -116,10 +121,11 @@ fun MainWorkspace(
     val adminFeedback = adminViewModel?.feedback?.collectAsStateWithLifecycle()?.value
     val publisherFeedback = publisherViewModel?.feedback?.collectAsStateWithLifecycle()?.value
 
-    LaunchedEffect(authMessage, adminFeedback, publisherFeedback) {
-        val msg = publisherFeedback ?: adminFeedback ?: authMessage
+    LaunchedEffect(authMessage, adminFeedback, publisherFeedback, localMessage) {
+        val msg = localMessage ?: publisherFeedback ?: adminFeedback ?: authMessage
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
+            localMessage = null
             publisherViewModel?.clearFeedback()
             adminViewModel?.clearFeedback()
             onClearAuthMessage()
@@ -144,31 +150,34 @@ fun MainWorkspace(
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
+    val showBottomBar = currentRoute != Routes.BOOK_DETAIL
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
-                navItems.forEach { item ->
-                    val selected = currentRoute == item.route
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(item.route) {
-                                popUpTo(Routes.BOOKSTORE) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = item.label,
-                            )
-                        },
-                        label = { Text(item.label) },
-                    )
+            if (showBottomBar) {
+                NavigationBar {
+                    navItems.forEach { item ->
+                        val selected = currentRoute == item.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(item.route) {
+                                    popUpTo(Routes.BOOKSTORE) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.label,
+                                )
+                            },
+                            label = { Text(item.label) },
+                        )
+                    }
                 }
             }
         },
@@ -179,35 +188,64 @@ fun MainWorkspace(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         ) {
             composable(Routes.BOOKSTORE) {
-                StagePlaceholderStore(
+                val storeState by bookstoreViewModel.uiState.collectAsStateWithLifecycle()
+                BookstoreScreen(
+                    uiState = storeState,
                     profile = profile,
                     isGuest = isGuest,
+                    onQueryChange = bookstoreViewModel::updateQuery,
+                    onApplyFilters = bookstoreViewModel::applyFilters,
+                    onClearGenre = bookstoreViewModel::clearGenreFilter,
+                    onClearCategory = bookstoreViewModel::clearCategoryFilter,
+                    onClearLanguage = bookstoreViewModel::clearLanguageFilter,
+                    onClearPrice = bookstoreViewModel::clearPriceFilter,
+                    onResetFilters = bookstoreViewModel::resetFilters,
+                    onResetAll = bookstoreViewModel::resetAll,
+                    onOpenBook = { bookId ->
+                        navController.navigate(Routes.bookDetail(bookId))
+                    },
                     onOpenAuth = onOpenAuth,
-                    onOpenAdmin = if (isAdmin) {
-                        {
-                            navController.navigate(Routes.ADMIN) {
-                                popUpTo(Routes.BOOKSTORE) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    } else null,
-                    onOpenPublisher = if (isPublisher) {
-                        {
-                            navController.navigate(Routes.PUBLISHER) {
-                                popUpTo(Routes.BOOKSTORE) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    } else null,
                 )
             }
+
+            composable(
+                route = Routes.BOOK_DETAIL,
+                arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+            ) { entry ->
+                val bookId = entry.arguments?.getString("bookId").orEmpty()
+                val detailState by remember(bookId) {
+                    bookstoreViewModel.observeBookDetail(bookId)
+                }.collectAsStateWithLifecycle(initialValue = BookDetailUiState(isLoading = true))
+
+                BookDetailScreen(
+                    uiState = detailState,
+                    isGuest = isGuest,
+                    canPurchase = isReader,
+                    onBack = { navController.popBackStack() },
+                    onReadSample = { /* Stage 5 connects interactive Reader here */ },
+                    onAddToCart = {
+                        localMessage = "Cart & checkout will be activated in Stage 4."
+                    },
+                    onToggleWishlist = {
+                        localMessage = "Wishlist will be activated in Stage 4."
+                    },
+                    onOpenInLibrary = {
+                        navController.navigate(Routes.LIBRARY) {
+                            popUpTo(Routes.BOOKSTORE) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onOpenAuth = onOpenAuth,
+                )
+            }
+
             composable(Routes.LIBRARY) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Reader Library & Offline Downloads — Coming soon", style = MaterialTheme.typography.titleMedium)
                 }
             }
+
             if (publisherViewModel != null && profile is User.Publisher) {
                 composable(Routes.PUBLISHER) {
                     val books by publisherViewModel.books.collectAsStateWithLifecycle()
@@ -243,6 +281,7 @@ fun MainWorkspace(
                     )
                 }
             }
+
             if (adminViewModel != null && profile != null) {
                 composable(Routes.ADMIN) {
                     val books by adminViewModel.books.collectAsStateWithLifecycle()
@@ -287,6 +326,7 @@ fun MainWorkspace(
                     )
                 }
             }
+
             composable(Routes.ACCOUNT) {
                 AccountScreen(
                     profile = profile,
@@ -299,68 +339,6 @@ fun MainWorkspace(
                     onUpdatePublisherProfile = onUpdatePublisherProfile,
                     onSignOut = onSignOut,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StagePlaceholderStore(
-    profile: User?,
-    isGuest: Boolean,
-    onOpenAuth: () -> Unit,
-    onOpenAdmin: (() -> Unit)?,
-    onOpenPublisher: (() -> Unit)?,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Card(
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraLarge),
-        ) {
-            Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Florilegia Bookstore",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = if (isGuest) {
-                        "You are browsing as a Guest. Sign in or sign up to access your role workspace."
-                    } else {
-                        "Signed in as ${profile?.displayName} (${profile?.role?.label ?: "Reader"})."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                when {
-                    onOpenAdmin != null -> {
-                        Button(onClick = onOpenAdmin, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open Admin Console")
-                        }
-                    }
-                    onOpenPublisher != null -> {
-                        Button(onClick = onOpenPublisher, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open Publishing")
-                        }
-                    }
-                    isGuest -> {
-                        OutlinedButton(onClick = onOpenAuth, modifier = Modifier.fillMaxWidth()) {
-                            Text("Sign In / Sign Up")
-                        }
-                    }
-                }
             }
         }
     }
