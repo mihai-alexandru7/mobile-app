@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FilledTonalIconButton
@@ -21,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +52,10 @@ fun BookstoreHeader(
     onClearPrice: () -> Unit,
     onResetFilters: () -> Unit,
     onOpenAuth: () -> Unit,
+    wishlistCount: Int = 0,
+    cartCount: Int = 0,
+    onOpenWishlist: (() -> Unit)? = null,
+    onOpenCart: (() -> Unit)? = null,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
         Column(
@@ -84,6 +91,31 @@ fun BookstoreHeader(
                 if (isGuest) {
                     OutlinedButton(onClick = onOpenAuth) {
                         Text("Sign In")
+                    }
+                } else if (onOpenWishlist != null && onOpenCart != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onOpenWishlist) {
+                            BadgedBox(
+                                badge = {
+                                    if (wishlistCount > 0) {
+                                        Badge { Text(wishlistCount.toString()) }
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Filled.FavoriteBorder, contentDescription = "Wishlist")
+                            }
+                        }
+                        IconButton(onClick = onOpenCart) {
+                            BadgedBox(
+                                badge = {
+                                    if (cartCount > 0) {
+                                        Badge { Text(cartCount.toString()) }
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Filled.ShoppingCart, contentDescription = "Cart")
+                            }
+                        }
                     }
                 }
             }

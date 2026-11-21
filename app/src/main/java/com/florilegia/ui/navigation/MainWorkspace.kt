@@ -1,6 +1,5 @@
 package com.florilegia.ui.navigation
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,7 +15,6 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -29,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -49,12 +46,16 @@ import com.florilegia.data.model.UserRole
 import com.florilegia.ui.screens.account.AccountScreen
 import com.florilegia.ui.screens.admin.AdminScreen
 import com.florilegia.ui.screens.publisher.PublisherScreen
+import com.florilegia.ui.screens.reader.CartScreen
+import com.florilegia.ui.screens.reader.LibraryScreen
+import com.florilegia.ui.screens.reader.WishlistScreen
 import com.florilegia.ui.screens.store.BookDetailScreen
 import com.florilegia.ui.screens.store.BookstoreScreen
 import com.florilegia.ui.viewmodel.AdminViewModel
 import com.florilegia.ui.viewmodel.BookDetailUiState
 import com.florilegia.ui.viewmodel.BookstoreViewModel
 import com.florilegia.ui.viewmodel.PublisherViewModel
+import com.florilegia.ui.viewmodel.ReaderViewModel
 
 private data class NavItem(
     val route: String,
@@ -85,7 +86,7 @@ fun MainWorkspace(
     val role = profile?.role ?: UserRole.READER
     val isAdmin = !isGuest && role == UserRole.ADMINISTRATOR
     val isPublisher = !isGuest && profile is User.Publisher
-    val isReader = !isGuest && role == UserRole.READER
+    val isReader = !isGuest && profile is User.Reader
 
     var localMessage by remember { mutableStateOf<String?>(null) }
 
@@ -94,6 +95,22 @@ fun MainWorkspace(
             initializer { BookstoreViewModel(app.container.catalogRepository) }
         }
     )
+
+    val readerViewModel: ReaderViewModel? = if (isReader && profile != null) {
+        viewModel(
+            key = "reader_${profile.userId}",
+            factory = viewModelFactory {
+                initializer {
+                    ReaderViewModel(
+                        readerUid = profile.userId,
+                        readerRepository = app.container.readerRepository,
+                        storageRepository = app.container.storageRepository,
+                        localBookStorage = app.container.localBookStorage,
+                    )
+                }
+            }
+        )
+    } else null
 
     val adminViewModel: AdminViewModel? = if (isAdmin && profile != null) {
         viewModel(
@@ -120,17 +137,23 @@ fun MainWorkspace(
 
     val adminFeedback = adminViewModel?.feedback?.collectAsStateWithLifecycle()?.value
     val publisherFeedback = publisherViewModel?.feedback?.collectAsStateWithLifecycle()?.value
+    val readerFeedback = readerViewModel?.feedback?.collectAsStateWithLifecycle()?.value
 
-    LaunchedEffect(authMessage, adminFeedback, publisherFeedback, localMessage) {
-        val msg = localMessage ?: publisherFeedback ?: adminFeedback ?: authMessage
+    LaunchedEffect(authMessage, adminFeedback, publisherFeedback, readerFeedback, localMessage) {
+        val msg = localMessage ?: readerFeedback ?: publisherFeedback ?: adminFeedback ?: authMessage
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
             localMessage = null
+            readerViewModel?.clearFeedback()
             publisherViewModel?.clearFeedback()
             adminViewModel?.clearFeedback()
             onClearAuthMessage()
         }
     }
+
+    val wishlistItems = readerViewModel?.wishlist?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val cartItems = readerViewModel?.cart?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val libraryEntries = readerViewModel?.library?.collectAsStateWithLifecycle()?.value.orEmpty()
 
     val navItems = remember(isGuest, role) {
         buildList {
@@ -150,7 +173,9 @@ fun MainWorkspace(
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    val showBottomBar = currentRoute != Routes.BOOK_DETAIL
+    val showBottomBar = currentRoute != Routes.BOOK_DETAIL &&
+            currentRoute != Routes.WISHLIST &&
+            currentRoute != Routes.CART
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -193,6 +218,14 @@ fun MainWorkspace(
                     uiState = storeState,
                     profile = profile,
                     isGuest = isGuest,
+                    wishlistCount = wishlistItems.size,
+                    cartCount = cartItems.size,
+                    onOpenWishlist = if (isReader) {
+                        { navController.navigate(Routes.WISHLIST) }
+                    } else null,
+                    onOpenCart = if (isReader) {
+                        { navController.navigate(Routes.CART) }
+                    } else null,
                     onQueryChange = bookstoreViewModel::updateQuery,
                     onApplyFilters = bookstoreViewModel::applyFilters,
                     onClearGenre = bookstoreViewModel::clearGenreFilter,
@@ -217,17 +250,28 @@ fun MainWorkspace(
                     bookstoreViewModel.observeBookDetail(bookId)
                 }.collectAsStateWithLifecycle(initialValue = BookDetailUiState(isLoading = true))
 
+                val inCart = cartItems.any { it.bookId == bookId }
+                val inWishlist = wishlistItems.any { it.bookId == bookId }
+                val inLibrary = libraryEntries.any { it.bookId == bookId }
+
                 BookDetailScreen(
                     uiState = detailState,
                     isGuest = isGuest,
                     canPurchase = isReader,
+                    inCart = inCart,
+                    inWishlist = inWishlist,
+                    inLibrary = inLibrary,
                     onBack = { navController.popBackStack() },
-                    onReadSample = { /* Stage 5 connects interactive Reader here */ },
-                    onAddToCart = {
-                        localMessage = "Cart & checkout will be activated in Stage 4."
+                    onReadSample = {  },
+                    onAddToCart = { book ->
+                        if (inCart) {
+                            navController.navigate(Routes.CART)
+                        } else {
+                            readerViewModel?.addToCart(book)
+                        }
                     },
-                    onToggleWishlist = {
-                        localMessage = "Wishlist will be activated in Stage 4."
+                    onToggleWishlist = { book ->
+                        readerViewModel?.toggleWishlist(book)
                     },
                     onOpenInLibrary = {
                         navController.navigate(Routes.LIBRARY) {
@@ -240,9 +284,91 @@ fun MainWorkspace(
                 )
             }
 
-            composable(Routes.LIBRARY) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Reader Library & Offline Downloads — Coming soon", style = MaterialTheme.typography.titleMedium)
+            if (readerViewModel != null && profile is User.Reader) {
+                composable(Routes.LIBRARY) {
+                    val collections by readerViewModel.collections.collectAsStateWithLifecycle()
+                    val myReviews by readerViewModel.myReviews.collectAsStateWithLifecycle()
+                    val downloadedIds by readerViewModel.downloadedIds.collectAsStateWithLifecycle()
+                    val activeDownloads by readerViewModel.activeDownloads.collectAsStateWithLifecycle()
+                    val readerBusy by readerViewModel.busy.collectAsStateWithLifecycle()
+
+                    LibraryScreen(
+                        entries = libraryEntries,
+                        collections = collections,
+                        myReviews = myReviews,
+                        downloadedIds = downloadedIds,
+                        activeDownloads = activeDownloads,
+                        wishlistCount = wishlistItems.size,
+                        cartCount = cartItems.size,
+                        busy = readerBusy,
+                        onOpenWishlist = { navController.navigate(Routes.WISHLIST) },
+                        onOpenCart = { navController.navigate(Routes.CART) },
+                        onReadBook = { libEntry ->
+                            if (libEntry.bookId in downloadedIds) {
+                                localMessage = "\"${libEntry.title}\" is ready offline."
+                            } else {
+                                readerViewModel.downloadBook(libEntry)
+                            }
+                        },
+                        onDownloadBook = readerViewModel::downloadBook,
+                        onCancelDownload = readerViewModel::cancelDownload,
+                        onDeleteLocalCopy = readerViewModel::deleteLocalBook,
+                        onSaveReview = { bId, rating, comment ->
+                            readerViewModel.submitOrUpdateReview(
+                                userName = profile.displayName,
+                                bookId = bId,
+                                rating = rating,
+                                comment = comment,
+                            )
+                        },
+                        onDeleteReview = readerViewModel::deleteMyReview,
+                        onCreateCollection = readerViewModel::createCollection,
+                        onRenameCollection = readerViewModel::renameCollection,
+                        onUpdateCollectionBooks = readerViewModel::updateCollectionBooks,
+                        onDeleteCollection = readerViewModel::deleteCollection,
+                        onUpdateBookCollections = readerViewModel::updateBookCollections,
+                        onCreateCollectionForBook = { name, bookId ->
+                            readerViewModel.createCollection(name, initialBookId = bookId)
+                        },
+                    )
+                }
+
+                composable(Routes.WISHLIST) {
+                    val readerBusy by readerViewModel.busy.collectAsStateWithLifecycle()
+                    val ownedIds = remember(libraryEntries) {
+                        libraryEntries.map { it.bookId }.toSet()
+                    }
+                    WishlistScreen(
+                        items = wishlistItems,
+                        ownedBookIds = ownedIds,
+                        busy = readerBusy,
+                        onBack = { navController.popBackStack() },
+                        onOpenBook = { bId -> navController.navigate(Routes.bookDetail(bId)) },
+                        onMoveToCart = readerViewModel::moveWishlistToCart,
+                        onRemove = readerViewModel::removeFromWishlist,
+                    )
+                }
+
+                composable(Routes.CART) {
+                    val readerBusy by readerViewModel.busy.collectAsStateWithLifecycle()
+                    CartScreen(
+                        items = cartItems,
+                        busy = readerBusy,
+                        onBack = { navController.popBackStack() },
+                        onOpenBook = { bId -> navController.navigate(Routes.bookDetail(bId)) },
+                        onRemove = readerViewModel::removeFromCart,
+                        onClearCart = readerViewModel::clearCart,
+                        onCheckout = { onPurchased ->
+                            readerViewModel.checkout(onSuccess = onPurchased)
+                        },
+                        onGoToLibrary = {
+                            navController.navigate(Routes.LIBRARY) {
+                                popUpTo(Routes.BOOKSTORE) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
                 }
             }
 

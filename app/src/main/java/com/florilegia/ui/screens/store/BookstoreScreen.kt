@@ -71,6 +71,10 @@ fun BookstoreScreen(
     onResetAll: () -> Unit,
     onOpenBook: (String) -> Unit,
     onOpenAuth: () -> Unit,
+    wishlistCount: Int = 0,
+    cartCount: Int = 0,
+    onOpenWishlist: (() -> Unit)? = null,
+    onOpenCart: (() -> Unit)? = null,
 ) {
     var showFilterSheet by remember { mutableStateOf(false) }
     val searchFocusController = rememberOutsideTapFocusController()
@@ -98,6 +102,10 @@ fun BookstoreScreen(
             onClearPrice = onClearPrice,
             onResetFilters = onResetFilters,
             onOpenAuth = onOpenAuth,
+            wishlistCount = wishlistCount,
+            cartCount = cartCount,
+            onOpenWishlist = onOpenWishlist,
+            onOpenCart = onOpenCart,
         )
 
         when {

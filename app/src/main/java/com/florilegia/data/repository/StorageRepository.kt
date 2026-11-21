@@ -5,12 +5,27 @@ import com.florilegia.data.model.BookFileFormat
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.io.File
 
 data class UploadedCoverResult(
     val downloadUrl: String,
     val storagePath: String,
 )
+
+sealed interface DownloadProgress {
+    data class Running(val bytesTransferred: Long, val totalBytes: Long) : DownloadProgress {
+        val fraction: Float
+            get() = if (totalBytes > 0L) {
+                (bytesTransferred.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+    }
+
+    data class Completed(val file: File) : DownloadProgress
+}
 
 class StorageRepository(
     private val storage: FirebaseStorage,
@@ -69,6 +84,53 @@ class StorageRepository(
         format = format,
         onProgress = onProgress,
     )
+
+    fun downloadBookToFile(
+        storagePath: String,
+        destinationFile: File,
+    ): Flow<DownloadProgress> = callbackFlow {
+        val parentDir = destinationFile.parentFile
+        if (parentDir != null && !parentDir.exists()) {
+            parentDir.mkdirs()
+        }
+        val tempFile = File(parentDir, "${destinationFile.name}.part")
+        if (tempFile.exists()) tempFile.delete()
+
+        val ref = storage.reference.child(storagePath)
+        val task = ref.getFile(tempFile)
+
+        task.addOnProgressListener { snap ->
+            trySend(
+                DownloadProgress.Running(
+                    bytesTransferred = snap.bytesTransferred,
+                    totalBytes = snap.totalByteCount,
+                )
+            )
+        }
+        task.addOnSuccessListener {
+            if (destinationFile.exists()) destinationFile.delete()
+            if (tempFile.renameTo(destinationFile)) {
+                trySend(DownloadProgress.Completed(destinationFile))
+                close()
+            } else {
+                tempFile.delete()
+                close(IllegalStateException("Could not save downloaded file to local storage."))
+            }
+        }
+        task.addOnFailureListener { error ->
+            tempFile.delete()
+            close(error)
+        }
+
+        awaitClose {
+            if (task.isInProgress) {
+                task.cancel()
+            }
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
+        }
+    }
 
     private suspend fun uploadEbookFile(
         path: String,
